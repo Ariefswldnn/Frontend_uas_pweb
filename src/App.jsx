@@ -9,6 +9,7 @@ import Dashboard from './pages/admin/Dashboard';
 import Categories from './pages/admin/Categories';
 import Products from './pages/admin/Products';
 import History from './pages/admin/History';
+import Attendance from './pages/admin/Attendance';
 
 function App() {
   return (
@@ -19,8 +20,8 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 
-        {/* Cashier Routes (ADMIN & KASIR) */}
-        <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'KASIR']} />}>
+        {/* Cashier Routes (Hanya KASIR) */}
+        <Route element={<ProtectedRoute allowedRoles={['KASIR']} />}>
           <Route path="/kasir" element={<Cashier />} />
         </Route>
 
@@ -31,6 +32,7 @@ function App() {
             <Route path="kategori" element={<Categories />} />
             <Route path="produk" element={<Products />} />
             <Route path="riwayat" element={<History />} />
+            <Route path="absensi" element={<Attendance />} />
           </Route>
         </Route>
 

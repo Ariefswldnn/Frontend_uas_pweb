@@ -6,7 +6,8 @@ import {
   History, 
   LogOut, 
   ChevronRight,
-  Ship
+  Ship,
+  Camera
 } from 'lucide-react';
 
 const AdminLayout = () => {
@@ -19,6 +20,7 @@ const AdminLayout = () => {
     { name: 'Kategori', path: '/admin/kategori', icon: Tags },
     { name: 'Produk Menu', path: '/admin/produk', icon: Coffee },
     { name: 'Riwayat Transaksi', path: '/admin/riwayat', icon: History },
+    { name: 'Absensi Karyawan', path: '/admin/absensi', icon: Camera },
   ];
 
   const handleLogout = () => {
@@ -80,9 +82,15 @@ const AdminLayout = () => {
             {menuItems.find(m => m.path === location.pathname)?.name || 'Admin Panel'}
           </h2>
           <div className="flex items-center gap-4">
-            <Link to="/kasir" className="btn-accent py-2 text-sm">
+            <button 
+              onClick={() => {
+                localStorage.clear();
+                navigate('/login?role=KASIR');
+              }}
+              className="btn-accent py-2 px-4 rounded-xl text-sm font-semibold transition-all"
+            >
               Buka Kasir
-            </Link>
+            </button>
           </div>
         </header>
 

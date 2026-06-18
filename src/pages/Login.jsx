@@ -1,26 +1,37 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
-import { Coffee, Lock, User, Ship } from 'lucide-react';
+import { Coffee, Lock, User, Ship, ShieldAlert } from 'lucide-react';
 
 const Login = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const targetRole = searchParams.get('role'); // 'ADMIN' atau 'KASIR'
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
       const response = await api.post('/auth/login', { username, password });
+      const loggedInUser = response.data.user;
+
+      // Validasi peran jika perpindahan peran dilakukan
+      if (targetRole && loggedInUser.peran !== targetRole) {
+        toast.error(`Akun yang dimasukkan bukan akun ${targetRole === 'ADMIN' ? 'Admin' : 'Kasir'}!`);
+        setLoading(false);
+        return;
+      }
+
       localStorage.setItem('token', response.data.token);
-      localStorage.setItem('user', JSON.stringify(response.data.user));
+      localStorage.setItem('user', JSON.stringify(loggedInUser));
 
-      toast.success('Selamat Datang, ' + response.data.user.nama + '!');
+      toast.success('Selamat Datang, ' + loggedInUser.nama + '!');
 
-      if (response.data.user.peran === 'ADMIN') {
+      if (loggedInUser.peran === 'ADMIN') {
         navigate('/admin');
       } else {
         navigate('/kasir');
@@ -42,7 +53,18 @@ const Login = () => {
             <Ship className="w-10 h-10 text-brand-dark" />
           </div>
           <h1 className="text-3xl text-brand-dark mb-2">Pirate Coffee</h1>
-          <p className="text-gray-600">Silakan login untuk mengelola pesanan</p>
+          {targetRole ? (
+            <div className={`mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border ${
+              targetRole === 'ADMIN' 
+                ? 'bg-amber-500/10 text-amber-600 border-amber-500/20' 
+                : 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
+            }`}>
+              <ShieldAlert size={16} />
+              <span>Akses {targetRole === 'ADMIN' ? 'Admin' : 'Kasir'} Diperlukan</span>
+            </div>
+          ) : (
+            <p className="text-gray-600">Silakan login untuk mengelola pesanan</p>
+          )}
         </div>
 
         <form onSubmit={handleLogin} className="space-y-6">

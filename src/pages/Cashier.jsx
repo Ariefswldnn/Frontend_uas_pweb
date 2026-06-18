@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
 import { 
@@ -11,7 +11,13 @@ import {
   User, 
   LogOut,
   Coffee,
-  Filter
+  Filter,
+  Camera,
+  RefreshCw,
+  Printer,
+  X,
+  CheckCircle,
+  ShieldAlert
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
@@ -26,6 +32,20 @@ const Cashier = () => {
   const [paymentMethod, setPaymentMethod] = useState('CASH');
   const [loading, setLoading] = useState(false);
   
+  // State untuk Absensi Karyawan
+  const [isAbsenModalOpen, setIsAbsenModalOpen] = useState(false);
+  const [namaKaryawan, setNamaKaryawan] = useState('');
+  const [tipeAbsen, setTipeAbsen] = useState('MASUK'); // MASUK atau PULANG
+  const [tipeShift, setTipeShift] = useState('SHIFT_1'); // SHIFT_1 atau SHIFT_2
+  const [webcamActive, setWebcamActive] = useState(false);
+  const [capturedPhoto, setCapturedPhoto] = useState(null);
+  const [webcamStream, setWebcamStream] = useState(null);
+  const [absenLoading, setAbsenLoading] = useState(false);
+  const videoRef = useRef(null);
+
+  // State untuk Struk Transaksi Selesai
+  const [completedTransaction, setCompletedTransaction] = useState(null);
+
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem('user'));
 
@@ -36,6 +56,26 @@ const Cashier = () => {
   useEffect(() => {
     filterProducts();
   }, [selectedCategory, searchQuery, products]);
+
+  // Kelola state saat modal dibuka/ditutup
+  useEffect(() => {
+    if (isAbsenModalOpen) {
+      if (user?.nama) {
+        setNamaKaryawan(user.nama);
+      }
+      setTipeAbsen('MASUK');
+      setTipeShift('SHIFT_1');
+    } else {
+      stopWebcam();
+    }
+  }, [isAbsenModalOpen]);
+
+  // Lampirkan video stream ke element video saat aktif
+  useEffect(() => {
+    if (webcamActive && webcamStream && videoRef.current) {
+      videoRef.current.srcObject = webcamStream;
+    }
+  }, [webcamActive, webcamStream]);
 
   const fetchData = async () => {
     try {
@@ -104,7 +144,7 @@ const Cashier = () => {
 
     setLoading(true);
     try {
-      await api.post('/transactions', {
+      const response = await api.post('/transactions', {
         namaPelanggan: customerName,
         metodePembayaran: paymentMethod,
         items: cart.map(({ produkId, jumlah, hargaJualSaatTransaksi }) => ({
@@ -116,6 +156,8 @@ const Cashier = () => {
       toast.success('Transaksi Berhasil!');
       setCart([]);
       setCustomerName('');
+      // Set transaksi yang sukses untuk ditampilkan di modal cetak struk
+      setCompletedTransaction(response.data.data);
     } catch (error) {
       toast.error('Gagal memproses transaksi');
     } finally {
@@ -126,6 +168,151 @@ const Cashier = () => {
   const handleLogout = () => {
     localStorage.clear();
     navigate('/login');
+  };
+
+  // Fungsi Absensi Karyawan
+  const startWebcam = async () => {
+    setCapturedPhoto(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { width: 640, height: 480 } 
+      });
+      setWebcamStream(stream);
+      setWebcamActive(true);
+    } catch (err) {
+      toast.error('Gagal mengakses kamera. Mohon berikan izin kamera.');
+      console.error(err);
+    }
+  };
+
+  const stopWebcam = () => {
+    if (webcamStream) {
+      webcamStream.getTracks().forEach(track => track.stop());
+      setWebcamStream(null);
+    }
+    setWebcamActive(false);
+  };
+
+  const capturePhoto = () => {
+    if (!videoRef.current) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 480;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg');
+    setCapturedPhoto(dataUrl);
+    stopWebcam();
+  };
+
+  const handleAbsenSubmit = async (e) => {
+    e.preventDefault();
+    if (!namaKaryawan.trim()) return toast.error('Nama karyawan harus diisi!');
+    if (!capturedPhoto) return toast.error('Silakan ambil foto selfie terlebih dahulu!');
+
+    setAbsenLoading(true);
+    try {
+      await api.post('/absensi', {
+        namaKaryawan,
+        fotoSelfie: capturedPhoto,
+        tipeAbsen, // Kirim tipe absen (MASUK atau PULANG)
+        shift: tipeShift // Kirim shift (SHIFT_1 atau SHIFT_2)
+      });
+      toast.success('Absensi berhasil dicatat!');
+      setNamaKaryawan('');
+      setCapturedPhoto(null);
+      setIsAbsenModalOpen(false);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Gagal mencatat absensi.');
+    } finally {
+      setAbsenLoading(false);
+    }
+  };
+
+  // Fungsi Cetak Struk POS
+  const printReceipt = (transaksi) => {
+    const printWindow = window.open('', '_blank', 'width=350,height=600');
+    if (!printWindow) {
+      toast.error('Popup terblokir oleh browser. Harap izinkan popup.');
+      return;
+    }
+    
+    const itemsHtml = transaksi.detail.map(item => {
+      const productName = products.find(p => p.id === item.produkId)?.nama || 'Menu Kopi';
+      return `
+        <tr>
+          <td colspan="2" style="font-weight: bold;">${productName}</td>
+        </tr>
+        <tr>
+          <td style="color:#555;">${item.jumlah} x Rp ${item.hargaJualSaatTransaksi.toLocaleString('id-ID')}</td>
+          <td style="text-align: right;">Rp ${(item.jumlah * item.hargaJualSaatTransaksi).toLocaleString('id-ID')}</td>
+        </tr>
+      `;
+    }).join('');
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Cetak Struk - Pirate Coffee</title>
+          <style>
+            body {
+              font-family: 'Courier New', Courier, monospace;
+              width: 280px;
+              margin: 0 auto;
+              padding: 10px;
+              font-size: 12px;
+              color: #000;
+            }
+            .text-center { text-align: center; }
+            .line { border-bottom: 1px dashed #000; margin: 10px 0; }
+            .bold { font-weight: bold; }
+            .flex-justify { display: flex; justify-content: space-between; }
+            table { width: 100%; border-collapse: collapse; }
+            td { padding: 3px 0; vertical-align: top; }
+            .header { margin-bottom: 15px; }
+            .footer { margin-top: 25px; font-size: 10px; }
+          </style>
+        </head>
+        <body>
+          <div class="header text-center">
+            <h3 style="margin: 0; font-size: 16px;">PIRATE COFFEE</h3>
+            <p style="margin: 4px 0;">Jl. Samudera No. 11, Port Royal</p>
+            <p style="margin: 0;">Telp: 0812-3456-7890</p>
+          </div>
+          <div class="line"></div>
+          <div class="info">
+            <div class="flex-justify"><span>No. Transaksi:</span><span>#${transaksi.id}</span></div>
+            <div class="flex-justify"><span>Tanggal:</span><span>${new Date(transaksi.dibuatPada).toLocaleString('id-ID')}</span></div>
+            <div class="flex-justify"><span>Kasir:</span><span>${user?.nama || 'Kasir'}</span></div>
+            <div class="flex-justify"><span>Pelanggan:</span><span>${transaksi.namaPelanggan}</span></div>
+            <div class="flex-justify"><span>Metode Bayar:</span><span>${transaksi.metodePembayaran}</span></div>
+          </div>
+          <div class="line"></div>
+          <table>
+            <tbody>
+              ${itemsHtml}
+            </tbody>
+          </table>
+          <div class="line"></div>
+          <div class="flex-justify bold" style="font-size: 13px;">
+            <span>TOTAL BELANJA:</span>
+            <span>Rp ${transaksi.totalBelanja.toLocaleString('id-ID')}</span>
+          </div>
+          <div class="line"></div>
+          <div class="footer text-center">
+            <p class="bold">TERIMA KASIH ATAS KUNJUNGAN ANDA</p>
+            <p>Semoga Selamat Sampai di Pelabuhan Berikutnya!</p>
+          </div>
+          <script>
+            window.onload = function() {
+              window.print();
+              setTimeout(function() { window.close(); }, 500);
+            }
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   return (
@@ -142,15 +329,30 @@ const Cashier = () => {
           </div>
         </div>
         
-        <div className="flex items-center gap-4">
-          {user?.peran === 'ADMIN' && (
-            <button onClick={() => navigate('/admin')} className="text-sm font-medium hover:text-brand-accent transition-colors">
-              Admin Panel
-            </button>
-          )}
+        <div className="flex items-center gap-3">
+          {/* Tombol Absen Karyawan */}
+          <button 
+            onClick={() => setIsAbsenModalOpen(true)}
+            className="flex items-center gap-2 bg-brand-primary hover:bg-brand-secondary text-white px-3 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer"
+          >
+            <Camera size={16} />
+            <span>Absen Karyawan</span>
+          </button>
+
+          {/* Tombol Pindah Role */}
+          <button 
+            onClick={() => {
+              localStorage.clear();
+              navigate('/login?role=ADMIN');
+            }} 
+            className="text-sm font-medium text-brand-accent hover:text-white transition-colors border border-brand-accent/20 px-3 py-1.5 rounded-lg hover:border-brand-accent cursor-pointer"
+          >
+            Panel Admin
+          </button>
+          
           <button 
             onClick={handleLogout}
-            className="flex items-center gap-2 bg-red-500/20 hover:bg-red-500 text-red-100 px-4 py-2 rounded-lg transition-all"
+            className="flex items-center gap-2 bg-red-500/20 hover:bg-red-500 text-red-100 px-4 py-2 rounded-lg transition-all cursor-pointer"
           >
             <LogOut size={18} />
             <span>Keluar</span>
@@ -202,8 +404,7 @@ const Cashier = () => {
                 <div className="h-40 bg-brand-primary/10 flex items-center justify-center group-hover:bg-brand-primary/20 transition-colors overflow-hidden">
                   {product.gambar ? (
                     <img 
-                      src={`${import.meta.env.VITE_IMAGE_BASE_URL || 'http://localhost:5000'}${product.gambar}`} 
-                      alt={product.nama} 
+                      src={`${import.meta.env.VITE_IMAGE_BASE_URL || 'http://localhost:5000'}${product.gambar}`}                      alt={product.nama} 
                       className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" 
                     />
                   ) : (
@@ -243,8 +444,7 @@ const Cashier = () => {
                   <div className="w-12 h-12 rounded-lg bg-white overflow-hidden border border-gray-200 flex-shrink-0">
                     {products.find(p => p.id === item.produkId)?.gambar ? (
                       <img 
-                        src={`${import.meta.env.VITE_IMAGE_BASE_URL || 'http://localhost:5000'}${products.find(p => p.id === item.produkId).gambar}`} 
-                        alt={item.nama} 
+                        src={`${import.meta.env.VITE_IMAGE_BASE_URL || 'http://localhost:5000'}${products.find(p => p.id === item.produkId).gambar}`}                        alt={item.nama} 
                         className="w-full h-full object-cover" 
                       />
                     ) : (
@@ -332,6 +532,223 @@ const Cashier = () => {
           </div>
         </div>
       </main>
+
+      {/* MODAL ABSENSI KARYAWAN */}
+      {isAbsenModalOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-fade-in border border-gray-100">
+            <div className="bg-brand-dark p-6 text-white flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <Camera className="text-brand-accent" />
+                <h3 className="text-xl font-serif">Absen Karyawan</h3>
+              </div>
+              <button 
+                onClick={() => setIsAbsenModalOpen(false)}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAbsenSubmit} className="p-6 space-y-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Nama Karyawan</label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                  <input 
+                    type="text"
+                    required
+                    placeholder="Masukkan nama Anda..."
+                    className="input-field pl-10"
+                    value={namaKaryawan}
+                    onChange={(e) => setNamaKaryawan(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Tipe Absen</label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setTipeAbsen('MASUK')}
+                    className={`py-2.5 rounded-xl text-sm font-semibold transition-all border ${
+                      tipeAbsen === 'MASUK' 
+                        ? 'bg-brand-primary text-white border-brand-primary font-bold' 
+                        : 'bg-white border-gray-205 text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    Absen Masuk
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTipeAbsen('PULANG')}
+                    className={`py-2.5 rounded-xl text-sm font-semibold transition-all border ${
+                      tipeAbsen === 'PULANG' 
+                        ? 'bg-brand-primary text-white border-brand-primary font-bold' 
+                        : 'bg-white border-gray-205 text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    Absen Pulang
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Pilih Shift</label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setTipeShift('SHIFT_1')}
+                    className={`py-2.5 rounded-xl text-sm font-semibold transition-all border ${
+                      tipeShift === 'SHIFT_1' 
+                        ? 'bg-brand-secondary text-white border-brand-secondary font-bold' 
+                        : 'bg-white border-gray-205 text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    Shift 1 (08:00 - 16:00)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTipeShift('SHIFT_2')}
+                    className={`py-2.5 rounded-xl text-sm font-semibold transition-all border ${
+                      tipeShift === 'SHIFT_2' 
+                        ? 'bg-brand-secondary text-white border-brand-secondary font-bold' 
+                        : 'bg-white border-gray-205 text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    Shift 2 (16:00 - 00:00)
+                  </button>
+                </div>
+              </div>
+
+              {/* Kamera / Selfie View */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Ambil Selfie</label>
+                <div className="h-64 bg-gray-100 rounded-2xl overflow-hidden border border-dashed border-gray-300 flex flex-col items-center justify-center relative">
+                  {capturedPhoto ? (
+                    <img 
+                      src={capturedPhoto} 
+                      alt="Selfie" 
+                      className="w-full h-full object-cover" 
+                    />
+                  ) : webcamActive ? (
+                    <video 
+                      ref={videoRef} 
+                      autoPlay 
+                      playsInline 
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="text-center p-4">
+                      <Camera size={48} className="mx-auto text-gray-400 mb-2" />
+                      <p className="text-sm text-gray-500 mb-4">Kamera belum diaktifkan</p>
+                      <button 
+                        type="button" 
+                        onClick={startWebcam}
+                        className="btn-primary py-2 text-sm flex items-center gap-2 mx-auto"
+                      >
+                        <RefreshCw size={16} />
+                        Aktifkan Kamera
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Overlay Action Buttons */}
+                  {webcamActive && (
+                    <button 
+                      type="button" 
+                      onClick={capturePhoto}
+                      className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-brand-accent text-brand-dark px-6 py-2 rounded-full font-bold shadow-lg flex items-center gap-2 hover:scale-105 transition-transform"
+                    >
+                      <Camera size={18} />
+                      Ambil Foto
+                    </button>
+                  )}
+
+                  {capturedPhoto && (
+                    <button 
+                      type="button" 
+                      onClick={startWebcam}
+                      className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-red-500 text-white px-6 py-2 rounded-full font-bold shadow-lg flex items-center gap-2 hover:scale-105 transition-transform"
+                    >
+                      <RefreshCw size={18} />
+                      Foto Ulang
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex gap-4 pt-4 border-t border-gray-100">
+                <button 
+                  type="button" 
+                  onClick={() => setIsAbsenModalOpen(false)}
+                  className="flex-1 border border-gray-300 py-3 rounded-xl font-medium text-gray-600 hover:bg-gray-50 transition-colors"
+                >
+                  Batal
+                </button>
+                <button 
+                  type="submit" 
+                  disabled={absenLoading}
+                  className="flex-1 btn-primary py-3 flex items-center justify-center gap-2"
+                >
+                  {absenLoading ? 'Mengirim...' : 'Kirim Absen'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL STRUK PEMBELIAN */}
+      {completedTransaction && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-gray-100 animate-fade-in">
+            <div className="bg-emerald-600 p-6 text-white text-center">
+              <CheckCircle size={48} className="mx-auto mb-3 text-emerald-200" />
+              <h3 className="text-2xl font-serif font-bold">Transaksi Sukses!</h3>
+              <p className="text-sm text-emerald-100/90 mt-1">Struk pembelian siap dicetak</p>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="border border-gray-200 rounded-2xl p-4 bg-gray-50/50 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">No. Transaksi</span>
+                  <span className="font-bold text-gray-800">#{completedTransaction.id}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">Pelanggan</span>
+                  <span className="font-medium text-gray-800">{completedTransaction.namaPelanggan}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">Metode Bayar</span>
+                  <span className="font-medium text-gray-800">{completedTransaction.metodePembayaran}</span>
+                </div>
+                <div className="flex justify-between text-sm pt-2 border-t border-dashed border-gray-300">
+                  <span className="text-gray-500 font-bold">Total Pembayaran</span>
+                  <span className="font-bold text-brand-primary">Rp {completedTransaction.totalBelanja.toLocaleString('id-ID')}</span>
+                </div>
+              </div>
+
+              <div className="flex gap-4 pt-4">
+                <button 
+                  onClick={() => setCompletedTransaction(null)}
+                  className="flex-1 border border-gray-300 py-3 rounded-xl font-medium text-gray-600 hover:bg-gray-50 transition-colors"
+                >
+                  Tutup
+                </button>
+                <button 
+                  onClick={() => printReceipt(completedTransaction)}
+                  className="flex-1 btn-accent py-3 flex items-center justify-center gap-2"
+                >
+                  <Printer size={18} />
+                  Cetak Struk
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

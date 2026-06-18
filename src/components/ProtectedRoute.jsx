@@ -10,7 +10,8 @@ const ProtectedRoute = ({ allowedRoles }) => {
   }
 
   if (allowedRoles && !allowedRoles.includes(user?.peran)) {
-    return <Navigate to="/" replace />;
+    localStorage.clear();
+    return <Navigate to={`/login?role=${allowedRoles[0]}`} replace />;
   }
 
   return <Outlet />;
