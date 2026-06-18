@@ -45,6 +45,7 @@ const Cashier = () => {
 
   // State untuk Struk Transaksi Selesai
   const [completedTransaction, setCompletedTransaction] = useState(null);
+  const [isQrisModalOpen, setIsQrisModalOpen] = useState(false);
 
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem('user'));
@@ -138,9 +139,15 @@ const Cashier = () => {
   };
 
   const handleCheckout = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (cart.length === 0) return toast.error('Keranjang masih kosong!');
     if (!customerName) return toast.error('Masukkan nama pelanggan!');
+
+    // Jika memilih QRIS dan modal belum dibuka, buka modal QRIS terlebih dahulu
+    if (paymentMethod === 'QRIS' && !isQrisModalOpen) {
+      setIsQrisModalOpen(true);
+      return;
+    }
 
     setLoading(true);
     try {
@@ -158,6 +165,7 @@ const Cashier = () => {
       setCustomerName('');
       // Set transaksi yang sukses untuk ditampilkan di modal cetak struk
       setCompletedTransaction(response.data.data);
+      setIsQrisModalOpen(false);
     } catch (error) {
       toast.error('Gagal memproses transaksi');
     } finally {
@@ -743,6 +751,63 @@ const Cashier = () => {
                 >
                   <Printer size={18} />
                   Cetak Struk
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL PEMBAYARAN QRIS */}
+      {isQrisModalOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl border border-gray-100 animate-fade-in">
+            {/* QRIS Header */}
+            <div className="bg-gradient-to-r from-blue-900 to-indigo-850 p-6 text-white text-center">
+              <h3 className="text-xl font-bold font-serif tracking-wide">PEMBAYARAN QRIS</h3>
+              <p className="text-xs text-blue-200 mt-1">Scan kode QR di bawah ini untuk membayar</p>
+            </div>
+
+            {/* QRIS Body */}
+            <div className="p-6 flex flex-col items-center space-y-6">
+              {/* Total Tagihan */}
+              <div className="text-center">
+                <span className="text-xs text-gray-400 font-bold uppercase tracking-wider block">Total Tagihan</span>
+                <span className="text-2xl font-black text-brand-dark font-mono mt-1 block">
+                  Rp {calculateTotal().toLocaleString('id-ID')}
+                </span>
+              </div>
+
+              {/* QR Code Barcode Wrapper */}
+              <div className="bg-white p-4 rounded-2xl border border-gray-150 shadow-inner flex items-center justify-center w-60 h-60 relative overflow-hidden">
+                {/* QR Code Image using free api.qrserver.com */}
+                <img 
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=qris://pirate-coffee?amount=${calculateTotal()}`}
+                  alt="QRIS Barcode" 
+                  className="w-48 h-48 object-contain"
+                />
+              </div>
+
+              {/* Merchant Name / Footer info */}
+              <div className="text-center space-y-1">
+                <h4 className="font-bold text-sm text-brand-dark font-serif">PIRATE COFFEE POS</h4>
+                <p className="text-[10px] text-gray-400 uppercase font-semibold">NMID: ID102030405060</p>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-4 w-full pt-2">
+                <button 
+                  onClick={() => setIsQrisModalOpen(false)}
+                  className="flex-1 border border-gray-300 py-3 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-50 transition-colors"
+                >
+                  Batal
+                </button>
+                <button 
+                  onClick={() => handleCheckout(null)}
+                  disabled={loading}
+                  className="flex-1 btn-primary py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5"
+                >
+                  {loading ? 'Memproses...' : 'Konfirmasi Bayar'}
                 </button>
               </div>
             </div>
