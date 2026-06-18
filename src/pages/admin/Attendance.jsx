@@ -197,7 +197,9 @@ const Attendance = () => {
           const checkInTime = new Date(masukRec.waktuAbsen);
           const inHours = checkInTime.getHours();
           const inMinutes = checkInTime.getMinutes();
-          const totalInMin = inHours * 60 + inMinutes;
+          const inSeconds = checkInTime.getSeconds();
+          // Tambahkan detik agar keterlambatan sekecil apapun (lewat 1 detik) bisa terdeteksi
+          const totalInMin = inHours * 60 + inMinutes + (inSeconds / 60);
           
           // Penentuan batas masuk sesuai Shift
           let standardStartMinutes = 8 * 60; // Shift 1: 08:00 AM
@@ -207,7 +209,8 @@ const Attendance = () => {
 
           if (totalInMin > standardStartMinutes) {
             dayLateMin = totalInMin - standardStartMinutes;
-            dayLateDed = Math.floor(dayLateMin / 30) * 10000; // potongan 10.000 per 30 menit terlambat
+            // Logika Baru: Terlambat > 0 langsung kena potong Rp 10.000 + tambahan Rp 20.000 per kelipatan 30 menit
+            dayLateDed = 10000 + Math.floor(dayLateMin / 30) * 20000;
           }
         }
 

@@ -102,15 +102,19 @@ const Cashier = () => {
     setFilteredProducts(filtered);
   };
 
+  // FUNGSI 1: Menambahkan produk ke keranjang belanja (cart)
   const addToCart = (product) => {
+    // Mencari apakah produk yang diklik sudah ada di keranjang
     const existingItem = cart.find(item => item.produkId === product.id);
     if (existingItem) {
+      // Jika sudah ada, kuantitas item (jumlah) bertambah 1
       setCart(cart.map(item => 
         item.produkId === product.id 
           ? { ...item, jumlah: item.jumlah + 1 } 
           : item
       ));
     } else {
+      // Jika belum ada, tambahkan produk baru ke dalam array keranjang belanja
       setCart([...cart, { 
         produkId: product.id, 
         nama: product.nama, 
@@ -120,30 +124,35 @@ const Cashier = () => {
     }
   };
 
+  // FUNGSI 2: Mengubah kuantitas barang (+1 atau -1) dari tombol keranjang belanja
   const updateQuantity = (id, delta) => {
     setCart(cart.map(item => {
       if (item.produkId === id) {
         const newQty = item.jumlah + delta;
+        // Pastikan jumlah item belanja minimal bernilai 1
         return newQty > 0 ? { ...item, jumlah: newQty } : item;
       }
       return item;
     }));
   };
 
+  // FUNGSI 3: Menghapus produk dari daftar keranjang belanja
   const removeFromCart = (id) => {
     setCart(cart.filter(item => item.produkId !== id));
   };
 
+  // FUNGSI 4: Menghitung total harga belanjaan seluruh item di keranjang
   const calculateTotal = () => {
     return cart.reduce((sum, item) => sum + (item.hargaJualSaatTransaksi * item.jumlah), 0);
   };
 
+  // FUNGSI 5: Menangani pembayaran / checkout pesanan ke database backend
   const handleCheckout = async (e) => {
     if (e) e.preventDefault();
     if (cart.length === 0) return toast.error('Keranjang masih kosong!');
     if (!customerName) return toast.error('Masukkan nama pelanggan!');
 
-    // Jika memilih QRIS dan modal belum dibuka, buka modal QRIS terlebih dahulu
+    // Jika memilih QRIS dan modal QRIS belum terbuka, tampilkan modal QRIS terlebih dahulu
     if (paymentMethod === 'QRIS' && !isQrisModalOpen) {
       setIsQrisModalOpen(true);
       return;
@@ -151,6 +160,7 @@ const Cashier = () => {
 
     setLoading(true);
     try {
+      // Mengirimkan request POST ke API backend /api/transactions
       const response = await api.post('/transactions', {
         namaPelanggan: customerName,
         metodePembayaran: paymentMethod,
@@ -161,11 +171,11 @@ const Cashier = () => {
         }))
       });
       toast.success('Transaksi Berhasil!');
-      setCart([]);
-      setCustomerName('');
-      // Set transaksi yang sukses untuk ditampilkan di modal cetak struk
+      setCart([]); // Kosongkan keranjang belanja setelah checkout sukses
+      setCustomerName(''); // Kosongkan input nama pelanggan
+      // Mengeset data transaksi sukses untuk ditampilkan di modal cetak struk
       setCompletedTransaction(response.data.data);
-      setIsQrisModalOpen(false);
+      setIsQrisModalOpen(false); // Tutup modal QRIS jika sebelumnya terbuka
     } catch (error) {
       toast.error('Gagal memproses transaksi');
     } finally {
@@ -173,46 +183,54 @@ const Cashier = () => {
     }
   };
 
+  // FUNGSI 6: Logout kasir
   const handleLogout = () => {
-    localStorage.clear();
-    navigate('/login');
+    localStorage.clear(); // Bersihkan token JWT dan info user dari local storage browser
+    navigate('/login'); // Alihkan tampilan kembali ke halaman login
   };
 
-  // Fungsi Absensi Karyawan
+  // FUNGSI 7: Mengakses dan mengaktifkan webcam kamera laptop kasir
   const startWebcam = async () => {
     setCapturedPhoto(null);
     try {
+      // Meminta izin akses kamera webcam melalui browser (HTML5 MediaDevices API)
       const stream = await navigator.mediaDevices.getUserMedia({ 
         video: { width: 640, height: 480 } 
       });
-      setWebcamStream(stream);
-      setWebcamActive(true);
+      setWebcamStream(stream); // Simpan streaming video ke state
+      setWebcamActive(true); // Ubah status webcam menjadi aktif
     } catch (err) {
       toast.error('Gagal mengakses kamera. Mohon berikan izin kamera.');
       console.error(err);
     }
   };
 
+  // FUNGSI 8: Mematikan koneksi webcam kamera laptop kasir
   const stopWebcam = () => {
     if (webcamStream) {
+      // Mematikan semua track video streaming kamera agar hemat daya/tidak merekam
       webcamStream.getTracks().forEach(track => track.stop());
       setWebcamStream(null);
     }
     setWebcamActive(false);
   };
 
+  // FUNGSI 9: Menangkap/meng-capture foto dari streaming webcam
   const capturePhoto = () => {
     if (!videoRef.current) return;
-    const canvas = document.createElement('canvas');
+    const canvas = document.createElement('canvas'); // Buat canvas virtual di memori
     canvas.width = 640;
     canvas.height = 480;
     const ctx = canvas.getContext('2d');
+    // Menggambar gambar dari frame video webcam ke atas canvas virtual
     ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+    // Mengonversi gambar canvas tersebut menjadi string teks Base64 berformat dataURL
     const dataUrl = canvas.toDataURL('image/jpeg');
-    setCapturedPhoto(dataUrl);
-    stopWebcam();
+    setCapturedPhoto(dataUrl); // Simpan string Base64 ke state untuk di-upload
+    stopWebcam(); // Matikan kamera setelah foto berhasil didapatkan
   };
 
+  // FUNGSI 10: Mengirim data formulir absensi & foto selfie ke backend API
   const handleAbsenSubmit = async (e) => {
     e.preventDefault();
     if (!namaKaryawan.trim()) return toast.error('Nama karyawan harus diisi!');
@@ -220,16 +238,17 @@ const Cashier = () => {
 
     setAbsenLoading(true);
     try {
+      // Mengirim POST request ke API backend /api/absensi dengan string Base64 foto selfie
       await api.post('/absensi', {
         namaKaryawan,
-        fotoSelfie: capturedPhoto,
-        tipeAbsen, // Kirim tipe absen (MASUK atau PULANG)
-        shift: tipeShift // Kirim shift (SHIFT_1 atau SHIFT_2)
+        fotoSelfie: capturedPhoto, // String base64 foto selfie dikirim di body request JSON
+        tipeAbsen, // MASUK atau PULANG
+        shift: tipeShift // SHIFT_1 atau SHIFT_2
       });
       toast.success('Absensi berhasil dicatat!');
       setNamaKaryawan('');
       setCapturedPhoto(null);
-      setIsAbsenModalOpen(false);
+      setIsAbsenModalOpen(false); // Tutup modal absensi
     } catch (error) {
       toast.error(error.response?.data?.message || 'Gagal mencatat absensi.');
     } finally {
