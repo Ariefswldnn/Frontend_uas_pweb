@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
-import { 
-  Search, 
-  ShoppingCart, 
-  Plus, 
-  Minus, 
-  Trash2, 
-  CreditCard, 
-  User, 
+import {
+  Search,
+  ShoppingCart,
+  Plus,
+  Minus,
+  Trash2,
+  CreditCard,
+  User,
   LogOut,
   Coffee,
   Filter,
@@ -31,7 +31,7 @@ const Cashier = () => {
   const [customerName, setCustomerName] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('CASH');
   const [loading, setLoading] = useState(false);
-  
+
   // State untuk Absensi Karyawan
   const [isAbsenModalOpen, setIsAbsenModalOpen] = useState(false);
   const [namaKaryawan, setNamaKaryawan] = useState('');
@@ -108,18 +108,18 @@ const Cashier = () => {
     const existingItem = cart.find(item => item.produkId === product.id);
     if (existingItem) {
       // Jika sudah ada, kuantitas item (jumlah) bertambah 1
-      setCart(cart.map(item => 
-        item.produkId === product.id 
-          ? { ...item, jumlah: item.jumlah + 1 } 
+      setCart(cart.map(item =>
+        item.produkId === product.id
+          ? { ...item, jumlah: item.jumlah + 1 }
           : item
       ));
     } else {
       // Jika belum ada, tambahkan produk baru ke dalam array keranjang belanja
-      setCart([...cart, { 
-        produkId: product.id, 
-        nama: product.nama, 
-        hargaJualSaatTransaksi: product.hargaJual, 
-        jumlah: 1 
+      setCart([...cart, {
+        produkId: product.id,
+        nama: product.nama,
+        hargaJualSaatTransaksi: product.hargaJual,
+        jumlah: 1
       }]);
     }
   };
@@ -194,8 +194,8 @@ const Cashier = () => {
     setCapturedPhoto(null);
     try {
       // Meminta izin akses kamera webcam melalui browser (HTML5 MediaDevices API)
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { width: 640, height: 480 } 
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480 }
       });
       setWebcamStream(stream); // Simpan streaming video ke state
       setWebcamActive(true); // Ubah status webcam menjadi aktif
@@ -263,7 +263,7 @@ const Cashier = () => {
       toast.error('Popup terblokir oleh browser. Harap izinkan popup.');
       return;
     }
-    
+
     const itemsHtml = transaksi.detail.map(item => {
       const productName = products.find(p => p.id === item.produkId)?.nama || 'Menu Kopi';
       return `
@@ -355,10 +355,10 @@ const Cashier = () => {
             <p className="text-xs text-brand-accent/80">Kasir: {user?.nama}</p>
           </div>
         </div>
-        
+
         <div className="flex items-center gap-3">
           {/* Tombol Absen Karyawan */}
-          <button 
+          <button
             onClick={() => setIsAbsenModalOpen(true)}
             className="flex items-center gap-2 bg-brand-primary hover:bg-brand-secondary text-white px-3 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer"
           >
@@ -367,17 +367,17 @@ const Cashier = () => {
           </button>
 
           {/* Tombol Pindah Role */}
-          <button 
+          <button
             onClick={() => {
               localStorage.clear();
               navigate('/login?role=ADMIN');
-            }} 
+            }}
             className="text-sm font-medium text-brand-accent hover:text-white transition-colors border border-brand-accent/20 px-3 py-1.5 rounded-lg hover:border-brand-accent cursor-pointer"
           >
             Panel Admin
           </button>
-          
-          <button 
+
+          <button
             onClick={handleLogout}
             className="flex items-center gap-2 bg-red-500/20 hover:bg-red-500 text-red-100 px-4 py-2 rounded-lg transition-all cursor-pointer"
           >
@@ -393,24 +393,24 @@ const Cashier = () => {
           <div className="flex flex-col md:flex-row gap-4 mb-8">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-              <input 
-                type="text" 
+              <input
+                type="text"
                 placeholder="Cari menu favorit..."
                 className="input-field pl-10"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
-            
+
             <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
-              <button 
+              <button
                 onClick={() => setSelectedCategory('all')}
                 className={`px-4 py-2 rounded-full whitespace-nowrap transition-all ${selectedCategory === 'all' ? 'bg-brand-primary text-white' : 'bg-white text-gray-600 border border-gray-200'}`}
               >
                 Semua
               </button>
               {categories.map(cat => (
-                <button 
+                <button
                   key={cat.id}
                   onClick={() => setSelectedCategory(cat.id)}
                   className={`px-4 py-2 rounded-full whitespace-nowrap transition-all ${selectedCategory === cat.id ? 'bg-brand-primary text-white' : 'bg-white text-gray-600 border border-gray-200'}`}
@@ -423,16 +423,16 @@ const Cashier = () => {
 
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {filteredProducts.map(product => (
-              <div 
-                key={product.id} 
+              <div
+                key={product.id}
                 onClick={() => addToCart(product)}
                 className="card group cursor-pointer active:scale-95 overflow-hidden"
               >
                 <div className="h-40 bg-brand-primary/10 flex items-center justify-center group-hover:bg-brand-primary/20 transition-colors overflow-hidden">
                   {product.gambar ? (
-                    <img 
-                      src={`${import.meta.env.VITE_IMAGE_BASE_URL || 'http://localhost:5000'}${product.gambar}`}                      alt={product.nama} 
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" 
+                    <img
+                      src={`${import.meta.env.VITE_IMAGE_BASE_URL || 'http://localhost:5000'}${product.gambar}`} alt={product.nama}
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                     />
                   ) : (
                     <Coffee size={48} className="text-brand-primary opacity-50" />
@@ -456,7 +456,7 @@ const Cashier = () => {
         <div className="w-96 bg-white border-l border-gray-200 flex flex-col shadow-2xl">
           <div className="p-6 border-b border-gray-100 flex items-center gap-3">
             <ShoppingCart className="text-brand-primary" />
-            <h2 className="text-xl font-bold">Pesanan Baru</h2>
+            <h2 className="text-xl font-bold">Pesanan Kalian </h2>
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -470,9 +470,9 @@ const Cashier = () => {
                 <div key={item.produkId} className="flex gap-4 p-3 rounded-xl bg-gray-50 border border-gray-100 items-center">
                   <div className="w-12 h-12 rounded-lg bg-white overflow-hidden border border-gray-200 flex-shrink-0">
                     {products.find(p => p.id === item.produkId)?.gambar ? (
-                      <img 
-                        src={`${import.meta.env.VITE_IMAGE_BASE_URL || 'http://localhost:5000'}${products.find(p => p.id === item.produkId).gambar}`}                        alt={item.nama} 
-                        className="w-full h-full object-cover" 
+                      <img
+                        src={`${import.meta.env.VITE_IMAGE_BASE_URL || 'http://localhost:5000'}${products.find(p => p.id === item.produkId).gambar}`} alt={item.nama}
+                        className="w-full h-full object-cover"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-brand-primary/30">
@@ -486,21 +486,21 @@ const Cashier = () => {
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="flex items-center bg-white rounded-lg border border-gray-200">
-                      <button 
+                      <button
                         onClick={() => updateQuantity(item.produkId, -1)}
                         className="p-1 hover:text-brand-primary"
                       >
                         <Minus size={16} />
                       </button>
                       <span className="w-8 text-center font-bold text-sm">{item.jumlah}</span>
-                      <button 
+                      <button
                         onClick={() => updateQuantity(item.produkId, 1)}
                         className="p-1 hover:text-brand-primary"
                       >
                         <Plus size={16} />
                       </button>
                     </div>
-                    <button 
+                    <button
                       onClick={() => removeFromCart(item.produkId)}
                       className="text-red-400 hover:text-red-600"
                     >
@@ -517,8 +517,8 @@ const Cashier = () => {
               <label className="block text-xs font-bold text-gray-500 uppercase mb-2">Nama Pelanggan</label>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   className="input-field pl-9 py-2 text-sm"
                   placeholder="Nama pembeli..."
                   value={customerName}
@@ -547,7 +547,7 @@ const Cashier = () => {
                 <span className="text-gray-500">Total Tagihan</span>
                 <span className="text-2xl font-bold text-brand-dark">Rp {calculateTotal().toLocaleString('id-ID')}</span>
               </div>
-              <button 
+              <button
                 onClick={handleCheckout}
                 disabled={loading || cart.length === 0}
                 className="btn-primary w-full py-4 flex items-center justify-center gap-2"
@@ -569,7 +569,7 @@ const Cashier = () => {
                 <Camera className="text-brand-accent" />
                 <h3 className="text-xl font-serif">Absen Karyawan</h3>
               </div>
-              <button 
+              <button
                 onClick={() => setIsAbsenModalOpen(false)}
                 className="text-gray-400 hover:text-white transition-colors"
               >
@@ -582,7 +582,7 @@ const Cashier = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">Nama Karyawan</label>
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                  <input 
+                  <input
                     type="text"
                     required
                     placeholder="Masukkan nama Anda..."
@@ -599,22 +599,20 @@ const Cashier = () => {
                   <button
                     type="button"
                     onClick={() => setTipeAbsen('MASUK')}
-                    className={`py-2.5 rounded-xl text-sm font-semibold transition-all border ${
-                      tipeAbsen === 'MASUK' 
-                        ? 'bg-brand-primary text-white border-brand-primary font-bold' 
+                    className={`py-2.5 rounded-xl text-sm font-semibold transition-all border ${tipeAbsen === 'MASUK'
+                        ? 'bg-brand-primary text-white border-brand-primary font-bold'
                         : 'bg-white border-gray-205 text-gray-600 hover:bg-gray-50'
-                    }`}
+                      }`}
                   >
                     Absen Masuk
                   </button>
                   <button
                     type="button"
                     onClick={() => setTipeAbsen('PULANG')}
-                    className={`py-2.5 rounded-xl text-sm font-semibold transition-all border ${
-                      tipeAbsen === 'PULANG' 
-                        ? 'bg-brand-primary text-white border-brand-primary font-bold' 
+                    className={`py-2.5 rounded-xl text-sm font-semibold transition-all border ${tipeAbsen === 'PULANG'
+                        ? 'bg-brand-primary text-white border-brand-primary font-bold'
                         : 'bg-white border-gray-205 text-gray-600 hover:bg-gray-50'
-                    }`}
+                      }`}
                   >
                     Absen Pulang
                   </button>
@@ -627,22 +625,20 @@ const Cashier = () => {
                   <button
                     type="button"
                     onClick={() => setTipeShift('SHIFT_1')}
-                    className={`py-2.5 rounded-xl text-sm font-semibold transition-all border ${
-                      tipeShift === 'SHIFT_1' 
-                        ? 'bg-brand-secondary text-white border-brand-secondary font-bold' 
+                    className={`py-2.5 rounded-xl text-sm font-semibold transition-all border ${tipeShift === 'SHIFT_1'
+                        ? 'bg-brand-secondary text-white border-brand-secondary font-bold'
                         : 'bg-white border-gray-205 text-gray-600 hover:bg-gray-50'
-                    }`}
+                      }`}
                   >
                     Shift 1 (08:00 - 16:00)
                   </button>
                   <button
                     type="button"
                     onClick={() => setTipeShift('SHIFT_2')}
-                    className={`py-2.5 rounded-xl text-sm font-semibold transition-all border ${
-                      tipeShift === 'SHIFT_2' 
-                        ? 'bg-brand-secondary text-white border-brand-secondary font-bold' 
+                    className={`py-2.5 rounded-xl text-sm font-semibold transition-all border ${tipeShift === 'SHIFT_2'
+                        ? 'bg-brand-secondary text-white border-brand-secondary font-bold'
                         : 'bg-white border-gray-205 text-gray-600 hover:bg-gray-50'
-                    }`}
+                      }`}
                   >
                     Shift 2 (16:00 - 00:00)
                   </button>
@@ -654,24 +650,24 @@ const Cashier = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">Ambil Selfie</label>
                 <div className="h-64 bg-gray-100 rounded-2xl overflow-hidden border border-dashed border-gray-300 flex flex-col items-center justify-center relative">
                   {capturedPhoto ? (
-                    <img 
-                      src={capturedPhoto} 
-                      alt="Selfie" 
-                      className="w-full h-full object-cover" 
+                    <img
+                      src={capturedPhoto}
+                      alt="Selfie"
+                      className="w-full h-full object-cover"
                     />
                   ) : webcamActive ? (
-                    <video 
-                      ref={videoRef} 
-                      autoPlay 
-                      playsInline 
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
                       className="w-full h-full object-cover"
                     />
                   ) : (
                     <div className="text-center p-4">
                       <Camera size={48} className="mx-auto text-gray-400 mb-2" />
                       <p className="text-sm text-gray-500 mb-4">Kamera belum diaktifkan</p>
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         onClick={startWebcam}
                         className="btn-primary py-2 text-sm flex items-center gap-2 mx-auto"
                       >
@@ -683,8 +679,8 @@ const Cashier = () => {
 
                   {/* Overlay Action Buttons */}
                   {webcamActive && (
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={capturePhoto}
                       className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-brand-accent text-brand-dark px-6 py-2 rounded-full font-bold shadow-lg flex items-center gap-2 hover:scale-105 transition-transform"
                     >
@@ -694,8 +690,8 @@ const Cashier = () => {
                   )}
 
                   {capturedPhoto && (
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={startWebcam}
                       className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-red-500 text-white px-6 py-2 rounded-full font-bold shadow-lg flex items-center gap-2 hover:scale-105 transition-transform"
                     >
@@ -707,15 +703,15 @@ const Cashier = () => {
               </div>
 
               <div className="flex gap-4 pt-4 border-t border-gray-100">
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={() => setIsAbsenModalOpen(false)}
                   className="flex-1 border border-gray-300 py-3 rounded-xl font-medium text-gray-600 hover:bg-gray-50 transition-colors"
                 >
                   Batal
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   disabled={absenLoading}
                   className="flex-1 btn-primary py-3 flex items-center justify-center gap-2"
                 >
@@ -758,13 +754,13 @@ const Cashier = () => {
               </div>
 
               <div className="flex gap-4 pt-4">
-                <button 
+                <button
                   onClick={() => setCompletedTransaction(null)}
                   className="flex-1 border border-gray-300 py-3 rounded-xl font-medium text-gray-600 hover:bg-gray-50 transition-colors"
                 >
                   Tutup
                 </button>
-                <button 
+                <button
                   onClick={() => printReceipt(completedTransaction)}
                   className="flex-1 btn-accent py-3 flex items-center justify-center gap-2"
                 >
@@ -800,9 +796,9 @@ const Cashier = () => {
               {/* QR Code Barcode Wrapper */}
               <div className="bg-white p-4 rounded-2xl border border-gray-150 shadow-inner flex items-center justify-center w-60 h-60 relative overflow-hidden">
                 {/* QR Code Image using free api.qrserver.com */}
-                <img 
+                <img
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=qris://pirate-coffee?amount=${calculateTotal()}`}
-                  alt="QRIS Barcode" 
+                  alt="QRIS Barcode"
                   className="w-48 h-48 object-contain"
                 />
               </div>
@@ -815,13 +811,13 @@ const Cashier = () => {
 
               {/* Action Buttons */}
               <div className="flex gap-4 w-full pt-2">
-                <button 
+                <button
                   onClick={() => setIsQrisModalOpen(false)}
                   className="flex-1 border border-gray-300 py-3 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-50 transition-colors"
                 >
                   Batal
                 </button>
-                <button 
+                <button
                   onClick={() => handleCheckout(null)}
                   disabled={loading}
                   className="flex-1 btn-primary py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5"
